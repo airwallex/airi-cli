@@ -8,7 +8,7 @@
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/airwallex/airi-cli/master/install.sh | sh
 #
-# Uninstall (removes the binary and local state):
+# Uninstall (removes the binary):
 #   curl -fsSL https://raw.githubusercontent.com/airwallex/airi-cli/master/install.sh | sh -s -- uninstall
 #   # or, from a local checkout:  ./install.sh uninstall
 #
@@ -22,7 +22,7 @@
 #   0  success
 #   1  generic failure
 #   2  unsupported platform
-#   3  checksum mismatch
+#   3  checksum mismatch or checksum unavailable
 #   4  network failure
 
 set -eu
@@ -39,7 +39,7 @@ REPO="airwallex/airi-cli"
 # Baked in at release time. Kept in sync with core/version/version.go and the
 # README (enforced by scripts/check-version.sh). Update when cutting a release.
 # Includes the leading "v" to match the release tag (e.g. v0.1.0).
-LATEST_VERSION="v0.1.0-beta.2"
+LATEST_VERSION="v0.1.0-beta.3"
 # ────────────────────────────────────────────────────────────────────────────
 
 BIN_NAME="airi-cli"
@@ -152,16 +152,16 @@ compute_sha256() {
     fi
 }
 
-# Verify the download against a published <asset>.sha256 sidecar. If the sidecar
-# is absent the check is skipped with a warning rather than failing the install.
+# Verify the download against a published <asset>.sha256 sidecar. A missing
+# sidecar fails closed: without it we cannot distinguish tampering from a good
+# download, so the user must opt in to skipping with AIRI_CLI_SKIP_CHECKSUM=1.
 verify_checksum() {
     _asset_path="$1"; _asset_url="$2"; _tmp="$3"
     _sum_url="${_asset_url}.sha256"
     _sum_path="${_tmp}/expected.sha256"
 
     if ! curl -fsSL -o "$_sum_path" "$_sum_url" 2>/dev/null; then
-        warn "No checksum published for this release; skipping verification."
-        return 0
+        err "Failed to download checksum from $_sum_url; refusing to install an unverified binary. Set AIRI_CLI_SKIP_CHECKSUM=1 to bypass (local-dev only)." "$EXIT_CHECKSUM"
     fi
     _expected=$(awk '{print $1; exit}' "$_sum_path")
     _actual=$(compute_sha256 "$_asset_path") || err "Neither sha256sum nor shasum available; cannot verify."
@@ -193,7 +193,7 @@ airi-cli installer
 
 Usage:
   install.sh [install]     Download and install airi-cli (default).
-  install.sh uninstall     Remove airi-cli and its local state.
+  install.sh uninstall     Remove the airi-cli binary.
   install.sh -h | --help   Show this help.
 
 Environment variables:
@@ -204,12 +204,13 @@ Environment variables:
 EOF
 }
 
-# Remove the installed binary and the local state dir. Mirrors what install()
-# creates: the binary at INSTALL_DIR/BIN_NAME and the STATE_DIR. The PATH entry
-# the installer may have appended to an rc file is left untouched — removing it
-# reliably across shells is fragile, and a stale PATH entry pointing at a
-# now-empty dir is harmless. Agent skills deployed into external AI-agent dirs
-# are likewise left in place; they are owned by those tools, not the installer.
+# Remove the installed binary only; local state is deliberately kept so
+# reinstalling or switching to the npm package doesn't sign the user out.
+# The PATH entry the installer may have appended to an rc file is left
+# untouched — removing it reliably across shells is fragile, and a stale PATH
+# entry pointing at a now-empty dir is harmless. Agent skills deployed into
+# external AI-agent dirs are likewise left in place; they are owned by those
+# tools, not the installer.
 # Exits 0 even when nothing was found, so `uninstall` is safe to run twice.
 uninstall() {
     header
@@ -223,15 +224,9 @@ uninstall() {
         _removed=1
     fi
 
-    if [ -d "$STATE_DIR" ]; then
-        step "Removing state ${DIM}${STATE_DIR}${RESET}"
-        rm -rf "$STATE_DIR" || err "Failed to remove ${STATE_DIR}"
-        _removed=1
-    fi
-
     if [ "$_removed" -eq 1 ]; then
         ok "Uninstalled ${BOLD}${BIN_NAME}${RESET}"
-        printf '\n  %sAgent skills and any PATH entry added at install time were left in place.%s\n\n' "$DIM" "$RESET"
+        printf '\n  %sLocal state (%s), agent skills, and any PATH entry added at install time were left in place.%s\n\n' "$DIM" "$STATE_DIR" "$RESET"
     else
         warn "No airi-cli installation found in ${INSTALL_DIR}."
     fi
@@ -256,7 +251,8 @@ install() {
     step "Downloading ${asset}"
 
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/airi-cli.XXXXXX")
-    trap 'rm -rf "$tmp"' EXIT
+    staged=''
+    trap 'rm -rf "$tmp"; if [ -n "$staged" ]; then rm -f "$staged"; fi' EXIT
 
     if ! curl -fsSL -o "${tmp}/${asset}" "$url"; then
         err "Failed to download from $url" "$EXIT_NETWORK"
@@ -277,7 +273,13 @@ install() {
     chmod +x "${tmp}/${BIN_NAME}"
 
     mkdir -p "$INSTALL_DIR"
-    mv "${tmp}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
+    # TMPDIR may be on another filesystem, where a cross-device move fails with
+    # EXDEV; staging inside INSTALL_DIR makes the final mv a same-device rename.
+    staged="${INSTALL_DIR}/.${BIN_NAME}.new"
+    rm -f "$staged"
+    cp "${tmp}/${BIN_NAME}" "$staged"
+    chmod +x "$staged"
+    mv -f "$staged" "${INSTALL_DIR}/${BIN_NAME}"
     mkdir -p "$STATE_DIR"
 
     installed_version=$("${INSTALL_DIR}/${BIN_NAME}" --no-telemetry --version 2>/dev/null || echo "${VERSION#v}")

@@ -1,6 +1,6 @@
 ---
 name: airi-get-credential
-description: Get a one-time payment credential (tokenized PAN, expiry, CVV) from the user's Airi wallet so an agent can safely complete checkout in a browser without ever handling the user's real card details. Use when the user wants to pay for something on a merchant website with a card saved in their Airi wallet.
+description: Get a one-time payment credential (tokenized PAN, expiry, CVV) from the user's Airi wallet so an agent can safely complete checkout in a browser without ever handling the user's real card details. Use when the user wants to pay for something on a merchant website with a card saved in their Airi wallet, or when they ask about Airi activity they already have — a transaction, payment, purchase, order, charge, spend, history, or any similar wording for a past or in-progress Airi checkout, including recent or last, pending or uncompleted, by status or date, the details of one, or cancelling one. Infer that they mean a mandate.
 ---
 
 # Get Credential
@@ -8,6 +8,8 @@ description: Get a one-time payment credential (tokenized PAN, expiry, CVV) from
 ## Overview
 
 Use the `airi-cli` tool to obtain a single-use payment credential from the user's Airi wallet and complete a browser checkout on their behalf. The credential is filled into a merchant's checkout form like a normal card. Work through the steps below in order.
+
+When the user asks about Airi checkouts they already have, in whatever everyday words they use, follow *Listing mandates*. Infer that they mean a mandate. Authenticate first if needed (Step 1). Do not create a mandate or fetch a credential just to answer that question. Cancelling the mandate for this checkout is covered in Step 3.
 
 ## Prerequisites
 
@@ -99,7 +101,7 @@ Otherwise, format the result into a clean, readable list and present it to the u
 
 ## Step 3 — Create a payment mandate
 
-Once the user has chosen a payment method, gather the checkout details from the merchant page (merchant name, URL, country, total amount, currency, and each line item) and create a mandate. Pass your own agent name (the same one used at login) as `--source`:
+Once the user has chosen a payment method, gather the checkout details from the merchant page (merchant name, URL, country, total amount, currency, each line item, and the shipping address when the checkout collects one) and create a mandate. Pass your own agent name (the same one used at login) as `--source`:
 
 ```bash
 airi-cli mandate create \
@@ -118,6 +120,20 @@ airi-cli mandate create \
 - Make sure `--total-amount` and `--currency` match what the merchant page shows.
 
 The response contains a `mandate_id` and a `passkey_url`. **Before continuing to Step 4, you MUST present the passkey URL to the user** . Read `passkey_url` verbatim and show it prominently on its own line, and ask the user to open it and confirm the transaction. Keep the `mandate_id` for the next steps. This passkey confirmation is the user's approval of the payment.
+
+When you ask for payment passkey approval, you should summarise the order to the user. Include the item details and the shipping address. Show that summary together with the passkey URL, before polling for the credential.
+
+### If the user wants to cancel
+
+Cancel when the user stops this checkout before the merchant is charged. Use the `mandate_id` from the create response above. Do this instead of Step 5: Step 5's `CANCELLED` is the outcome of a checkout that was already submitted.
+
+```bash
+airi-cli mandate cancel --mandate-id <mandate-id>
+```
+
+- Pass the id as the `--mandate-id` flag. It is not a positional argument.
+- The mandate's status becomes `DENIED`.
+- `{"status":"ok"}` from this command means the mandate was cancelled. That response is the confirmation. Do not fetch a credential afterwards, and do not create a replacement unless the user wants to pay again.
 
 ## Step 4 — Get the payment credential
 
@@ -152,4 +168,25 @@ airi-cli mandate result \
 
 - `--result` must be one of `SUCCEEDED`, `CANCELLED`, or `DECLINED`.
 - `--reason` is optional; use it to explain why a result is `DECLINED`.
+
+## Listing mandates
+
+Use this when the user asks about Airi checkouts they already have. They will use everyday words — a transaction, a payment, a purchase, an order, a charge, or something similar. Infer that they mean mandates, list them here, and answer in their words. This is separate from starting a checkout. Run Step 1 first if `airi-cli auth whoami` does not report `"authenticated": true`.
+
+```bash
+airi-cli mandate list --size 10 --pretty
+```
+
+- Results are most recent first. `"hasMore": true` means older mandates exist — fetch the next page with `--page` (0-based) and `--size` (1–100). Keep the same filters when you page.
+- Filter by status with repeatable `--status`: `CREATED`, `AUTHENTICATED`, `READY`, `COMPLETED`, `FAILED`, `DENIED`. When the user says "uncompleted", ask whether they mean every mandate that is not `COMPLETED`, or only the in-flight ones (`CREATED`, `AUTHENTICATED`, `READY`).
+- Filter by creation time with `--created-from` and `--created-to`. Both take a full ISO-8601 timestamp (e.g. `2026-10-01T00:00:00Z`). A bare date such as `2026-10-01` is rejected.
+- `createdAt` in the response is UTC (trailing `Z`). Display it in the user's local timezone and name the timezone.
+
+Show each mandate as merchant name, status, description, URL, total with currency, local created time, and `mandateId`. Hold back card info, source, protocol, expiry, transaction status, line items, and payment method id until the user asks for them.
+
+Example of one row:
+
+1. **Airwallex Payments Demo** — `mdt_sgstj9q9fhn9c1ujdg0` · AUTHENTICATED
+   1985 x1 · https://amazon.com
+   **USD 68.00** · Oct 16, 3:38 PM SGT
 

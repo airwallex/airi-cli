@@ -1,11 +1,12 @@
 # airi-cli
 
-![Version](https://img.shields.io/badge/version-0.1.0--beta.2-orange)
+![Version](https://img.shields.io/badge/version-0.1.0--beta.3-orange)
 
 Command-line tool for the Airi wallet. Authenticate with OAuth, inspect your
 session, and drive an **agentic checkout** — list payment methods, create a
-payment mandate, fetch the single-use checkout credential, and report the
-result — from your terminal or an AI agent.
+payment mandate, fetch the single-use checkout credential, report the result,
+and cancel a mandate — or browse mandates already in the wallet, from your
+terminal or an AI agent.
 
 Results are printed to stdout as JSON, so they are easy to consume from scripts
 and agents.
@@ -59,7 +60,7 @@ If npm is not available, install the binary directly with the install script:
 curl -fsSL https://raw.githubusercontent.com/airwallex/airi-cli/master/install.sh | sh
 ```
 
-To uninstall (removes the binary and local state):
+To uninstall (removes the binary):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/airwallex/airi-cli/master/install.sh | sh -s -- uninstall
@@ -203,6 +204,22 @@ after `auth login`, is:
 
 4. **Report the result** — after submitting the checkout, always report the
    outcome with `airi-cli mandate result --mandate-id <id> --result <SUCCEEDED|CANCELLED|DECLINED>`.
+5. **Cancel a mandate** — when the user asks to cancel, run
+   `airi-cli mandate cancel --mandate-id <id>`. The id is a flag, not a
+   positional argument. A cancelled mandate's status becomes `DENIED`. An
+   agent should cancel only when the user requests it.
+
+## Browsing mandates
+
+`airi-cli mandate list` returns the user's mandates, most recent first. Page
+with `--page` (0-based) and `--size` when `hasMore` is true. Filter with
+repeatable `--status` (`CREATED`, `AUTHENTICATED`, `READY`, `COMPLETED`,
+`FAILED`, `DENIED`) and `--created-from` / `--created-to` (full ISO-8601
+timestamps, for example `2026-10-01T00:00:00Z`).
+
+```bash
+airi-cli mandate list --status READY --size 10 --pretty
+```
 
 ## Commands
 
@@ -213,7 +230,9 @@ after `auth login`, is:
 | `airi-cli auth whoami` | Print the current sign-in status. |
 | `airi-cli auth logout` | Sign out by removing the stored session (local only). |
 | `airi-cli payment-methods list` | List payment methods available for agentic checkout. |
+| `airi-cli mandate list` | List payment mandates, most recent first. |
 | `airi-cli mandate create` | Create a payment mandate for a checkout. |
+| `airi-cli mandate cancel` | Cancel a payment mandate (`status` becomes `DENIED`). |
 | `airi-cli mandate get-credential` | Poll for and fetch the single-use checkout credential. |
 | `airi-cli mandate result` | Report the transaction outcome for a mandate. |
 | `airi-cli skills install` | Deploy the bundled agent skills into local AI-agent skill directories. |
@@ -237,6 +256,22 @@ Flags for `airi-cli auth whoami`:
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--verbose` | `false` | Include device details (name, platform, device id). |
+
+Flags for `airi-cli mandate list`:
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--status` | — | Filter by mandate status (repeatable): `CREATED`, `AUTHENTICATED`, `READY`, `COMPLETED`, `FAILED`, `DENIED`. |
+| `--created-from` | — | Include mandates created at or after this ISO-8601 time. |
+| `--created-to` | — | Include mandates created at or before this ISO-8601 time. |
+| `--page` | `0` | Zero-based page number. |
+| `--size` | `10` | Mandates per page (1–100). |
+
+Flags for `airi-cli mandate cancel`:
+
+| Flag | Description |
+| --- | --- |
+| `--mandate-id` | Mandate ID (required). |
 
 Flags for `airi-cli mandate create` (all required):
 
