@@ -1,6 +1,6 @@
 # airi-cli
 
-![Version](https://img.shields.io/badge/version-0.1.0--beta.3-orange)
+![Version](https://img.shields.io/badge/version-0.1.0--beta.4-orange)
 
 Command-line tool for the Airi wallet. Authenticate with OAuth, inspect your
 session, and drive an **agentic checkout** — list payment methods, create a
@@ -10,6 +10,9 @@ terminal or an AI agent.
 
 Results are printed to stdout as JSON, so they are easy to consume from scripts
 and agents.
+
+For agents and new users, start with the [getting started guide](docs/airi-get-started.md)
+for installation and setup, available capabilities, and troubleshooting common issues.
 
 ## Installation
 
@@ -208,6 +211,18 @@ after `auth login`, is:
    `airi-cli mandate cancel --mandate-id <id>`. The id is a flag, not a
    positional argument. A cancelled mandate's status becomes `DENIED`. An
    agent should cancel only when the user requests it.
+
+### Try the flow with a test card
+
+To test the flow, add this test card on the [Airi portal](https://app.airi.com/):
+
+```text
+4111 1111 1111 1111
+```
+
+Use any valid expiry date and CVV. Then follow the
+[airi-get-credential skill](skills/airi-get-credential/SKILL.md)
+to retrieve a fake credential.
 
 ## Browsing mandates
 

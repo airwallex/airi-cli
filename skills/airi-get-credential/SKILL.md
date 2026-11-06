@@ -99,6 +99,8 @@ If the list is **empty** (the user has no agent-enabled cards), do **not** proce
 
 Otherwise, format the result into a clean, readable list and present it to the user (e.g. card brand, last 4 digits, expiry, nickname). Ask which payment method to use and keep its `payment-method-id` for the next step.
 
+A payment method may also return a billing address along with the card details (under `card.billingAddress`). Keep the billing address of the selected payment method alongside its `payment-method-id`: if the merchant's checkout flow requires a billing address, fill it with the one returned for that payment method.
+
 ## Step 3 — Create a payment mandate
 
 Once the user has chosen a payment method, gather the checkout details from the merchant page (merchant name, URL, country, total amount, currency, each line item, and the shipping address when the checkout collects one) and create a mandate. Pass your own agent name (the same one used at login) as `--source`:
