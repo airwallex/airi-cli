@@ -39,7 +39,7 @@ REPO="airwallex/airi-cli"
 # Baked in at release time. Kept in sync with core/version/version.go and the
 # README (enforced by scripts/check-version.sh). Update when cutting a release.
 # Includes the leading "v" to match the release tag (e.g. v0.1.0).
-LATEST_VERSION="v0.1.0-beta.4"
+LATEST_VERSION="v0.1.0-beta.5"
 # ────────────────────────────────────────────────────────────────────────────
 
 BIN_NAME="airi-cli"
@@ -181,7 +181,7 @@ install_skills() {
         return 0
     fi
     step "Deploying agent skills"
-    if "${INSTALL_DIR}/${BIN_NAME}" --no-telemetry -o text skills install; then
+    if "${INSTALL_DIR}/${BIN_NAME}" --no-telemetry skills install; then
         return 0
     fi
     warn "Skill deployment failed; you can retry later with: ${BIN_NAME} skills install"
