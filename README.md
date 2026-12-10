@@ -1,6 +1,6 @@
 # airi-cli
 
-![Version](https://img.shields.io/badge/version-0.1.0--beta.4-orange)
+![Version](https://img.shields.io/badge/version-0.1.0--beta.5-orange)
 
 Command-line tool for the Airi wallet. Authenticate with OAuth, inspect your
 session, and drive an **agentic checkout** — list payment methods, create a
@@ -209,8 +209,7 @@ after `auth login`, is:
    outcome with `airi-cli mandate result --mandate-id <id> --result <SUCCEEDED|CANCELLED|DECLINED>`.
 5. **Cancel a mandate** — when the user asks to cancel, run
    `airi-cli mandate cancel --mandate-id <id>`. The id is a flag, not a
-   positional argument. A cancelled mandate's status becomes `DENIED`. An
-   agent should cancel only when the user requests it.
+   positional argument. An agent should cancel only when the user requests it.
 
 ### Try the flow with a test card
 
@@ -228,12 +227,12 @@ to retrieve a fake credential.
 
 `airi-cli mandate list` returns the user's mandates, most recent first. Page
 with `--page` (0-based) and `--size` when `hasMore` is true. Filter with
-repeatable `--status` (`CREATED`, `AUTHENTICATED`, `READY`, `COMPLETED`,
-`FAILED`, `DENIED`) and `--created-from` / `--created-to` (full ISO-8601
-timestamps, for example `2026-10-01T00:00:00Z`).
+repeatable `--status`: `NEEDS_APPROVAL`, `IN_PROGRESS`, `PAID` and
+`NOT_COMPLETED`. Use `--created-from` / `--created-to` to filter by creation
+time (full ISO-8601 timestamps, for example `2026-10-01T00:00:00Z`).
 
 ```bash
-airi-cli mandate list --status READY --size 10 --pretty
+airi-cli mandate list --status IN_PROGRESS --size 10 --pretty
 ```
 
 ## Commands
@@ -247,7 +246,7 @@ airi-cli mandate list --status READY --size 10 --pretty
 | `airi-cli payment-methods list` | List payment methods available for agentic checkout. |
 | `airi-cli mandate list` | List payment mandates, most recent first. |
 | `airi-cli mandate create` | Create a payment mandate for a checkout. |
-| `airi-cli mandate cancel` | Cancel a payment mandate (`status` becomes `DENIED`). |
+| `airi-cli mandate cancel` | Cancel a payment mandate; its display status becomes `NOT_COMPLETED`. |
 | `airi-cli mandate get-credential` | Poll for and fetch the single-use checkout credential. |
 | `airi-cli mandate result` | Report the transaction outcome for a mandate. |
 | `airi-cli skills install` | Deploy the bundled agent skills into local AI-agent skill directories. |
@@ -276,7 +275,7 @@ Flags for `airi-cli mandate list`:
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--status` | — | Filter by mandate status (repeatable): `CREATED`, `AUTHENTICATED`, `READY`, `COMPLETED`, `FAILED`, `DENIED`. |
+| `--status` | — | Filter by display status (repeatable): `NEEDS_APPROVAL`, `IN_PROGRESS`, `PAID`, `NOT_COMPLETED`. |
 | `--created-from` | — | Include mandates created at or after this ISO-8601 time. |
 | `--created-to` | — | Include mandates created at or before this ISO-8601 time. |
 | `--page` | `0` | Zero-based page number. |
@@ -296,7 +295,7 @@ Flags for `airi-cli mandate create` (all required):
 | `--payment-method-id` | Payment method ID from `payment-methods list`. |
 | `--merchant-name` | Merchant name. |
 | `--merchant-url` | Merchant URL. |
-| `--merchant-country` | Merchant country code. |
+| `--merchant-country` | Merchant country code (ISO 3166-1 alpha-2, e.g. `US`). |
 | `--total-amount` | Total order amount. |
 | `--currency` | Order currency code. |
 | `--item` | Line item as `name:<product>,unit_price:<price>,quantity:<n>` (repeat `--item` per item). |
@@ -324,7 +323,7 @@ Global flags:
 
 | Flag | Description |
 | --- | --- |
-| `-o`, `--output` | Output format: `auto` (default), `text`, or `json`. |
+| `-o`, `--output` | Output format: `auto` (default) or `json`. |
 | `--pretty` | Pretty-print JSON output (JSON mode only). |
 | `--no-telemetry` | Disable anonymous usage telemetry for the invocation. |
 | `-V`, `--version` | Print the CLI version. |
@@ -334,7 +333,7 @@ Global flags:
 `--output auto` (the default) renders human-friendly boxed **text** on an
 interactive terminal and machine-readable **JSON** when the output is piped or
 redirected — so scripts and agents get JSON automatically without any flag.
-Force a mode with `-o text` or `-o json`. In JSON mode, `--pretty` indents the
+Force JSON with `-o json`. In JSON mode, `--pretty` indents the
 output. `auth whoami` and `auth login` omit device diagnostics
 (`name`/`platform`/`device_id`) by default; `auth whoami --verbose` includes
 them.

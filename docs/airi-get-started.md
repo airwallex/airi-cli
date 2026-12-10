@@ -103,7 +103,8 @@ using the terminal directly can use `airi-cli auth login`.
 
 For a non-interactive agent, login returns immediately with `verification_uri`
 and `user_code`. Show both verbatim to the user, each on its own line, so they
-can open the URL and approve. Start polling immediately after showing them:
+can open the URL, enter the code, and approve. Start polling immediately after
+showing them:
 
 ```bash
 airi-cli auth poll
@@ -149,18 +150,20 @@ Results are most recent first. When `hasMore` is true, fetch the next page with
 `--page 1`, then `--page 2`, keeping the same filters and page size. Pages start
 at `0`; `--size` accepts 1–100.
 
-Filter by status or creation time, for example:
+Filter by display status or creation time, for example:
 
 ```bash
-airi-cli mandate list --status CREATED --status AUTHENTICATED --status READY --pretty
+airi-cli mandate list --status NEEDS_APPROVAL --status IN_PROGRESS --pretty
 airi-cli mandate list --created-from "2026-10-01T00:00:00Z" --created-to "2026-11-01T00:00:00Z" --pretty
 ```
 
-Supported statuses: `CREATED`, `AUTHENTICATED`, `READY`, `COMPLETED`, `FAILED`,
-and `DENIED`. Date filters require full ISO-8601 timestamps, not bare dates.
-Show merchant, status, description, URL, amount with currency, creation time in
-the user's timezone (name it), and `mandateId`. Do not create a new mandate or
-retrieve a credential just to view transaction history. Refer to the
+The repeatable `--status` flag accepts `NEEDS_APPROVAL`, `IN_PROGRESS`,
+`PAID` and `NOT_COMPLETED`. Date filters require full ISO-8601 timestamps, not
+bare dates.
+Show merchant, the returned `displayStatus` and non-empty
+`displayStatusDescription`, description, URL, amount with currency, creation
+time in the user's timezone (name it), and `mandateId`. Do not create a new
+mandate or retrieve a credential just to view transaction history. Refer to the
 credential skill's **Listing mandates** section for more guidance.
 
 ## Troubleshooting

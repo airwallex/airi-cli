@@ -69,7 +69,7 @@ airi-cli auth login --client-name <agent-name>
 
 When called by an agent (a non-interactive, non-TTY caller), `auth login` is **non-blocking**: it returns immediately as JSON, e.g. `{"status":"awaiting_authorization","verification_uri":"...","user_code":"...","expires_in":900,"interval":2}`.
 
-**Before polling, you MUST first present the login to the user.** Read `verification_uri` and `user_code` verbatim from that JSON and show them prominently — URL on its own line, code on its own line — and ask the user to open the URL and approve.
+**Before polling, you MUST first present the login to the user.** Read `verification_uri` and `user_code` verbatim from that JSON and show them prominently — URL on its own line, code on its own line — and ask the user to open the URL, enter the code, and approve.
 
 Then poll until login completes:
 
@@ -77,7 +77,7 @@ Then poll until login completes:
 airi-cli auth poll
 ```
 
-Start polling **immediately** after showing the URL — do **not** wait for the user to tell you they have finished. A single `auth poll` call blocks and polls for a few minutes, then returns.
+Start polling **immediately** after showing the URL and code — do **not** wait for the user to tell you they have finished. A single `auth poll` call blocks and polls for a few minutes, then returns.
 
 Run them with a tool timeout of **at least 5 minutes**, and do not pipe them through `head`/`tail` (it can drop output). If your own call is killed by a tool timeout, treat it as *still pending* — run `airi-cli auth poll` again. Do **not** treat a tool-level timeout as a login failure.
 
@@ -87,7 +87,7 @@ Run them with a tool timeout of **at least 5 minutes**, and do not pipe them thr
 
 ### Re-authentication (applies to every step)
 
-Every `airi-cli` command refreshes the access token automatically — proactively before each call when it is close to expiring, and reactively if the server rejects it — so you never need to refresh it yourself. Because of this, if a command still fails with an authentication or token error (for example the token is expired or has been revoked for this device, or a command reports the session as unauthenticated), the token could not be refreshed and the user must sign in again: repeat Step 1 (run `airi-cli auth login --client-name <agent-name>`, show the returned login URL to the user, then run `airi-cli auth poll` until authenticated), then retry the command that failed.
+Every `airi-cli` command refreshes the access token automatically — proactively before each call when it is close to expiring, and reactively if the server rejects it — so you never need to refresh it yourself. Because of this, if a command still fails with an authentication or token error (for example the token is expired or has been revoked for this device, or a command reports the session as unauthenticated), the token could not be refreshed and the user must sign in again: repeat Step 1 (run `airi-cli auth login --client-name <agent-name>`, show both the returned login URL (`verification_uri`) and user code (`user_code`) verbatim to the user and ask them to open the URL, enter the code, and approve, then run `airi-cli auth poll` until authenticated), then retry the command that failed.
 
 ## Step 2 — List and select a payment method
 
@@ -118,6 +118,7 @@ airi-cli mandate create \
   --description "<description>"
 ```
 
+- Use an officially assigned ISO 3166-1 alpha-2 code for `--merchant-country` (e.g. `US` or `HK`).
 - Repeat `--item` once per line item on the order.
 - Make sure `--total-amount` and `--currency` match what the merchant page shows.
 
@@ -134,7 +135,6 @@ airi-cli mandate cancel --mandate-id <mandate-id>
 ```
 
 - Pass the id as the `--mandate-id` flag. It is not a positional argument.
-- The mandate's status becomes `DENIED`.
 - `{"status":"ok"}` from this command means the mandate was cancelled. That response is the confirmation. Do not fetch a credential afterwards, and do not create a replacement unless the user wants to pay again.
 
 ## Step 4 — Get the payment credential
@@ -180,15 +180,16 @@ airi-cli mandate list --size 10 --pretty
 ```
 
 - Results are most recent first. `"hasMore": true` means older mandates exist — fetch the next page with `--page` (0-based) and `--size` (1–100). Keep the same filters when you page.
-- Filter by status with repeatable `--status`: `CREATED`, `AUTHENTICATED`, `READY`, `COMPLETED`, `FAILED`, `DENIED`. When the user says "uncompleted", ask whether they mean every mandate that is not `COMPLETED`, or only the in-flight ones (`CREATED`, `AUTHENTICATED`, `READY`).
+- Filter by `displayStatus` with repeatable `--status`: `NEEDS_APPROVAL`, `IN_PROGRESS`, `PAID`, `NOT_COMPLETED`. For example, `airi-cli mandate list --status NOT_COMPLETED --size 10 --pretty`. Use `NEEDS_APPROVAL` for payments awaiting approval, `IN_PROGRESS` for ongoing payments, `PAID` for successful payments, and `NOT_COMPLETED` for rejected, declined, cancelled, expired, or failed payments. If the user's wording is ambiguous, clarify which of these they mean.
 - Filter by creation time with `--created-from` and `--created-to`. Both take a full ISO-8601 timestamp (e.g. `2026-10-01T00:00:00Z`). A bare date such as `2026-10-01` is rejected.
 - `createdAt` in the response is UTC (trailing `Z`). Display it in the user's local timezone and name the timezone.
 
-Show each mandate as merchant name, status, description, URL, total with currency, local created time, and `mandateId`. Hold back card info, source, protocol, expiry, transaction status, line items, and payment method id until the user asks for them.
+Show each mandate as merchant name, `displayStatus`, `displayStatusDescription` (when non-empty), description, URL, total with currency, local created time, and `mandateId`. Use the returned display fields; do not derive status or subtext yourself. Omit a null or blank `displayStatusDescription` without printing a placeholder. Hold back card info, source, protocol, expiry, transaction status, line items, and payment method id until the user asks for them.
 
 Example of one row:
 
-1. **Airwallex Payments Demo** — `mdt_sgstj9q9fhn9c1ujdg0` · AUTHENTICATED
+1. **Airwallex Payments Demo** — `mdt_sgstj9q9fhn9c1ujdg0` · IN_PROGRESS
+   Your agent is completing this payment
    1985 x1 · https://amazon.com
    **USD 68.00** · Oct 16, 3:38 PM SGT
 
