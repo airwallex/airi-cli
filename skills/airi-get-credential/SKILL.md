@@ -121,6 +121,7 @@ airi-cli mandate create \
 - Use an officially assigned ISO 3166-1 alpha-2 code for `--merchant-country` (e.g. `US` or `HK`).
 - Repeat `--item` once per line item on the order.
 - Make sure `--total-amount` and `--currency` match what the merchant page shows.
+- Keep `--description` concise (non-empty, max 256 characters).
 
 The response contains a `mandate_id` and a `passkey_url`. **Before continuing to Step 4, you MUST present the passkey URL to the user** . Read `passkey_url` verbatim and show it prominently on its own line, and ask the user to open it and confirm the transaction. Keep the `mandate_id` for the next steps. This passkey confirmation is the user's approval of the payment.
 
@@ -169,7 +170,7 @@ airi-cli mandate result \
 ```
 
 - `--result` must be one of `SUCCEEDED`, `CANCELLED`, or `DECLINED`.
-- `--reason` is optional; use it to explain why a result is `DECLINED`.
+- `--reason` is optional (max 500 characters); use it to explain why a result is `DECLINED`.
 
 ## Listing mandates
 
