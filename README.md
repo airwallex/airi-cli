@@ -1,6 +1,6 @@
 # airi-cli
 
-![Version](https://img.shields.io/badge/version-0.1.0--beta.5-orange)
+![Version](https://img.shields.io/badge/version-0.1.0--beta.6-orange)
 
 Command-line tool for the Airi wallet. Authenticate with OAuth, inspect your
 session, and drive an **agentic checkout** — list payment methods, create a
@@ -242,7 +242,7 @@ airi-cli mandate list --status IN_PROGRESS --size 10 --pretty
 | `airi-cli auth login` | Sign in via the OAuth device flow. |
 | `airi-cli auth poll` | Wait for a non-blocking login to be approved. |
 | `airi-cli auth whoami` | Print the current sign-in status. |
-| `airi-cli auth logout` | Sign out by removing the stored session (local only). |
+| `airi-cli auth logout` | Sign out, revoke this device and its tokens, and remove the stored session. |
 | `airi-cli payment-methods list` | List payment methods available for agentic checkout. |
 | `airi-cli mandate list` | List payment mandates, most recent first. |
 | `airi-cli mandate create` | Create a payment mandate for a checkout. |
@@ -299,7 +299,7 @@ Flags for `airi-cli mandate create` (all required):
 | `--total-amount` | Total order amount. |
 | `--currency` | Order currency code. |
 | `--item` | Line item as `name:<product>,unit_price:<price>,quantity:<n>` (repeat `--item` per item). |
-| `--description` | Mandate description. |
+| `--description` | Mandate description (max 256 characters). |
 
 Flags for `airi-cli mandate get-credential`:
 
@@ -317,7 +317,7 @@ Flags for `airi-cli mandate result`:
 | --- | --- |
 | `--mandate-id` | Mandate ID (required). |
 | `--result` | Transaction result: `SUCCEEDED`, `CANCELLED`, or `DECLINED` (required). |
-| `--reason` | Optional reason, e.g. when the result is `DECLINED`. |
+| `--reason` | Optional reason, e.g. when the result is `DECLINED` (max 500 characters). |
 
 Global flags:
 
